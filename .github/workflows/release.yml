@@ -251,3 +251,30 @@ jobs:
           body_path: ${{ env.NOTES }}
           files: ${{ env.ASSETS }}
           generate_release_notes: true
+
+  # Its own job, so a failed site deploy reruns without rebuilding the apps.
+  website:
+    name: Website
+    needs: [prepare, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+      - name: Deploy docs/ to gh-pages with the released version
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          site="$RUNNER_TEMP/site"
+          cp -r docs "$site"
+          sed -i "s|<h2 id=\"dl-version\">[^<]*</h2>|<h2 id=\"dl-version\">Free. Version ${VERSION#v}.</h2>|" "$site/index.html"
+          grep -q "Version ${VERSION#v}\." "$site/index.html"
+          touch "$site/.nojekyll"
+          cd "$site"
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Website for v${VERSION#v}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" gh-pages

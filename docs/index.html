@@ -231,7 +231,7 @@
           <article class="feat"><span class="num">03</span><h3>No app? Use the browser</h3><p>A friend's phone doesn't need anything installed. They scan a QR code from AirBridge and a page opens in their browser where they can send you photos, files and messages, and get yours back.</p></article>
           <article class="feat"><span class="num">04</span><h3>Works with what people already have</h3><p>On Linux and Windows, AirBridge speaks Google Quick Share, so a stock Android phone can share to your computer with no app at all. It also speaks LocalSend, so it works with the LocalSend apps on iPhone and Mac.</p></article>
           <article class="feat"><span class="num">05</span><h3>Drop it on the edge of the screen</h3><p>Drag a file to the edge of your screen and AirBridge slides out with your devices. Let go on one and it's sent, without opening the app. On Android, swipe in from the side to do the same.</p></article>
-          <article class="feat"><span class="num">06</span><h3>Pair once, share anywhere</h3><p>Scan a QR code once. Paired devices keep finding each other on any Wi-Fi, or over Tailscale and other VPNs.</p></article>
+          <article class="feat"><span class="num">06</span><h3>Pair once, share anywhere</h3><p>Scan a QR code once. Paired devices keep finding each other on any Wi-Fi, or over Tailscale and other VPNs. No shared Wi-Fi? On Linux, the computer can host a direct network the phone joins from the QR code, while both stay on their own Wi-Fi.</p></article>
         </div>
 
         <div class="grid">
@@ -246,6 +246,7 @@
     <section class="download" id="download">
       <div class="wrap">
         <p class="kick">Download</p>
+        <!-- The Release workflow stamps the version here when it deploys the site. -->
         <h2 id="dl-version">Free, on every device you own.</h2>
         <p class="sub">Install it on two devices, then scan the desktop app's QR code from the Android app's <b>Pair with QR code</b>. Every app updates itself when a new version is out.</p>
         <div class="dl">
@@ -321,12 +322,6 @@
         btn.href = card.querySelector("[data-asset]").href;
       }
     })();
-
-    // Show the newest version number. Download links already point at the latest release, so this is cosmetic.
-    fetch("https://api.github.com/repos/MDHaarith/AirBridge/releases/latest")
-      .then(r => r.ok ? r.json() : null)
-      .then(r => { if (r && r.tag_name) document.getElementById("dl-version").textContent = `Free. Version ${r.tag_name.replace(/^v/, "")}.`; })
-      .catch(() => {});
 
     // Fade sections in as they scroll into view.
     (() => {
