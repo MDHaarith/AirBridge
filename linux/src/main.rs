@@ -14,6 +14,7 @@ mod discovery;
 mod edge;
 mod events;
 mod fetch;
+mod hotspot;
 mod identity;
 mod limits;
 mod net;
@@ -499,6 +500,9 @@ async fn serve(open_window: bool) -> Result<ExitCode> {
     }
     app.shutdown.cancel();
     stop_quick_share(&app);
+    if app.direct_link.lock().unwrap().take().is_some() {
+        hotspot::stop().await;
+    }
     let _ = std::fs::remove_file(instance_path());
     tracing::info!("Bye");
     Ok(ExitCode::SUCCESS)

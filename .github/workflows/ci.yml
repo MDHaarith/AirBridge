@@ -10,8 +10,78 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Each job below runs only when its part of the repository changed. Skipped
+  # jobs count as passed, so the Release workflow still sees CI succeed.
+  changes:
+    name: What changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ui: ${{ steps.filter.outputs.ui }}
+      linux: ${{ steps.filter.outputs.linux }}
+      windows: ${{ steps.filter.outputs.windows }}
+      android: ${{ steps.filter.outputs.android }}
+      scripts: ${{ steps.filter.outputs.scripts }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            ci: &ci
+              - .github/workflows/ci.yml
+            ui:
+              - *ci
+              - linux/ui/**
+            linux:
+              - *ci
+              - linux/**
+              - .github/scripts/install-system-deps.sh
+            windows:
+              - *ci
+              - linux/**
+              - .github/scripts/*windows*
+            # The interop test runs the Linux binary, so protocol changes count too.
+            android:
+              - *ci
+              - android/**
+              - linux/src/**
+              - linux/Cargo.*
+              - .github/scripts/install-system-deps.sh
+            scripts:
+              - *ci
+              - .github/scripts/**
+
+  scripts:
+    name: Release scripts
+    needs: changes
+    if: needs.changes.outputs.scripts == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Release version tests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+
+  ui:
+    name: Desktop UI (TypeScript)
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: linux/ui
+    steps:
+      - uses: actions/checkout@v5
+      - name: UI TypeScript compiles and matches the committed JavaScript
+        run: npm ci --no-audit --no-fund && npm run build && git diff --exit-code -- '*.js'
+      - run: node ../tools/test-desktop-drop.js
+
   linux:
     name: Linux app (Rust)
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -28,13 +98,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: linux
-      - name: Release version tests
-        run: python3 -m unittest discover -s ../.github/scripts -p 'test_*.py'
       - run: cargo fmt --check
-      - name: UI TypeScript compiles and matches the committed JavaScript
-        working-directory: linux/ui
-        run: npm ci --no-audit --no-fund && npm run build && git diff --exit-code -- '*.js'
-      - run: node tools/test-desktop-drop.js
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo clippy --all-targets --locked --features webview,edge -- -D warnings
       - run: cargo test --locked
@@ -53,6 +117,8 @@ jobs:
 
   windows:
     name: Windows app (Rust)
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -80,6 +146,8 @@ jobs:
 
   android:
     name: Android app + interop with Linux
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

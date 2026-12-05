@@ -17,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import io.github.mdhaarith.airbridge.core.DeviceInfo
 import io.github.mdhaarith.airbridge.core.Direction
 import io.github.mdhaarith.airbridge.core.PairCode
+import io.github.mdhaarith.airbridge.core.DirectNetwork
+import io.github.mdhaarith.airbridge.core.HotspotJoin
 import io.github.mdhaarith.airbridge.core.WifiDirectJoin
 import io.github.mdhaarith.airbridge.service.AirBridgeService
 import io.github.mdhaarith.airbridge.core.Engine
@@ -56,8 +58,8 @@ class AppViewModel(val engine: Engine = AirBridgeApp.engine) : ViewModel() {
     var scanning by mutableStateOf(false)
         private set
     var pinFor by mutableStateOf<Peer?>(null)
-    /** The other phone's Wi-Fi Direct network this phone joined by QR, while joined. */
-    var directNetwork by mutableStateOf<WifiDirectJoin?>(null)
+    /** The other device's network this phone joined by QR, while joined. */
+    var directNetwork by mutableStateOf<DirectNetwork?>(null)
         private set
 
     init {
@@ -137,7 +139,8 @@ class AppViewModel(val engine: Engine = AirBridgeApp.engine) : ViewModel() {
         withTimeoutOrNull(10_000) { engine.running.first { it } } ?: return Result.failure(Exception("AirBridge could not start"))
         if (code.ssid != null && code.password != null) {
             leaveDirectNetwork()
-            val join = WifiDirectJoin(context.applicationContext)
+            val join: DirectNetwork = if (code.hotspot) HotspotJoin(context.applicationContext, engine.client)
+                else WifiDirectJoin(context.applicationContext)
             val problem = try { join.join(code.ssid, code.password) } catch (e: Throwable) { join.leave(); throw e }
             if (problem != null) { join.leave(); return Result.failure(Exception(problem)) }
             directNetwork = join

@@ -32,6 +32,11 @@ Open ports if a firewall is on: 53317 TCP+UDP (LocalSend), 53318 TCP (browser pa
 - Speaks the LocalSend v2 protocol, so it works with the official LocalSend apps (including iPhone and Mac).
 - Speaks Google Quick Share on Linux and Windows, so a stock Android phone can share with no app installed.
 - Serves a browser page, so a phone with no app at all can send and receive after scanning a QR code.
+- Works without a shared Wi-Fi on Linux: **No Shared Wi-Fi?** in the pairing dialog hosts a direct
+  network next to the computer's own Wi-Fi, and the phone joins it from the QR code. It needs `iw`,
+  NetworkManager and your admin password once per boot. It hosts on 5 GHz channel 36 when the
+  computer has no Wi-Fi connection, or on a second (USB) adapter when one is plugged in. Otherwise
+  it must share the channel the Wi-Fi uses, and 5 GHz radar channels (52–144) block it.
 - Encrypts everything with TLS and pinned certificates. Updates are signed (Ed25519).
 
 Received files go to `Downloads/AirBridge` on Android and to your Downloads folder on Windows and

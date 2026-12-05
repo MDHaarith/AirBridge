@@ -62,7 +62,7 @@ fun ScanScreen(vm: AppViewModel) {
     val nearby =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
             if (allowed) code = waiting
-            else message = "Joining the other phone's network needs the Nearby Wi-Fi permission."
+            else message = "Joining the other device's network needs the Nearby Wi-Fi permission."
             waiting = null
         }
     LaunchedEffect(Unit) { if (!cameraAllowed) camera.launch(Manifest.permission.CAMERA) }

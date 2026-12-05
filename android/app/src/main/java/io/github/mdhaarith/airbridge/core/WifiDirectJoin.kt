@@ -11,12 +11,12 @@ import kotlin.coroutines.resume
 
 /** Joins another phone's Wi-Fi Direct network with the details from its QR, so nobody types or sees the password. */
 @SuppressLint("MissingPermission")
-class WifiDirectJoin(context: Context) {
+class WifiDirectJoin(context: Context) : DirectNetwork {
     private val manager = context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
     private val channel = manager?.initialize(context, context.mainLooper, null)
 
     /** Null when joined, otherwise why it could not. */
-    suspend fun join(ssid: String, password: String): String? {
+    override suspend fun join(ssid: String, password: String): String? {
         if (manager == null || channel == null) return "Wi-Fi Direct is unavailable on this device"
         val config = WifiP2pConfig.Builder().setNetworkName(ssid).setPassphrase(password).build()
         val refused = suspendCancellableCoroutine<Int?> { done ->
@@ -30,7 +30,7 @@ class WifiDirectJoin(context: Context) {
         return if (joined != null) null else "The other phone's network did not answer. Stay close and try again."
     }
 
-    suspend fun connected(): Boolean {
+    override suspend fun connected(): Boolean {
         if (manager == null || channel == null) return false
         return withTimeoutOrNull(3_000) {
             suspendCancellableCoroutine { done ->
@@ -39,7 +39,7 @@ class WifiDirectJoin(context: Context) {
         } ?: false
     }
 
-    fun leave() {
+    override fun leave() {
         if (manager == null || channel == null) return
         val close = object : WifiP2pManager.ActionListener {
             override fun onSuccess() = channel.close()

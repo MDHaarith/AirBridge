@@ -10,6 +10,7 @@ const state = {
     transfers: new Map(),
     settings: {},
     companion: {},
+    directLink: null,
     multicast: true,
     features: {},
     staged: [],
@@ -160,6 +161,7 @@ function loadState(data) {
     state.settings = data.settings || {};
     dropTarget = state.settings.dropRecipient || null;
     state.companion = data.companion || {};
+    state.directLink = data.directLink || null;
     state.multicast = data.multicast;
     state.features = data.features || {};
     state.bluetoothProblem = data.bluetoothProblem || null;
@@ -1016,14 +1018,32 @@ function askPin(peer) {
     });
 }
 function openPairing() {
+    const link = state.directLink;
+    const steps = link
+        ? `<li>This computer hosts <b>${esc(link.ssid)}</b> and stays on its own Wi‑Fi</li><li>Scan the code; the phone joins by itself, no password to type</li><li>Stop the direct link when you're done</li>`
+        : `<li>Phone and computer on the same Wi‑Fi, or both on Tailscale</li><li>Scan the code and confirm on the phone</li><li>From then on they find each other on either</li>`;
     openModal(`
     <h2>Pair a phone</h2>
     <p class="muted">In AirBridge on your Android phone, tap <b>Pair with QR Code</b> and scan this. Both devices then trust each other's certificate. The code works once, for 5 minutes.</p>
     <div class="qr-wrap" id="pairQr"><img alt="AirBridge pairing QR code" src="/api/pair-qr.svg?t=${Date.now()}"></div>
-    <ol class="steps"><li>Phone and computer on the same Wi‑Fi, or both on Tailscale</li><li>Scan the code and confirm on the phone</li><li>From then on they find each other on either</li></ol>
-    <div class="actions"><button class="btn ghost" id="noApp">Phone Without the App</button><button class="btn" data-close>Done</button></div>`, (card) => {
+    <ol class="steps">${steps}</ol>
+    <div class="actions"><button class="btn ghost" id="noApp">Phone Without the App</button><button class="btn ghost" id="directLink">${link ? "Stop Direct Link" : "No Shared Wi‑Fi?"}</button><button class="btn" data-close>Done</button></div>`, (card) => {
         card.querySelector("[data-close]").addEventListener("click", closeModal);
         card.querySelector("#noApp").addEventListener("click", openBrowserPairing);
+        const toggle = card.querySelector("#directLink");
+        toggle.addEventListener("click", async () => {
+            toggle.disabled = true;
+            toggle.textContent = link ? "Stopping…" : "Starting… (may ask for your password)";
+            try {
+                state.directLink = link ? (await api("/direct-link", { method: "DELETE" }), null) : await api("/direct-link", { method: "POST" });
+                openPairing();
+            }
+            catch (err) {
+                toast(link ? "Couldn't stop the direct link" : "Couldn't start a direct link", errorText(err), "bad");
+                toggle.disabled = false;
+                toggle.textContent = link ? "Stop Direct Link" : "No Shared Wi‑Fi?";
+            }
+        });
         card.querySelector("#pairQr img").addEventListener("error", () => {
             card.querySelector("#pairQr").textContent = "Pairing needs HTTPS and a network connection. Check both, then try again.";
         });

@@ -71,6 +71,10 @@ pub struct App {
     pub discovery: OnceLock<Arc<Discovery>>,
     /// Google Quick Share interoperability, while enabled.
     pub quick_share: Mutex<Option<Arc<quickshare::Service>>>,
+    /// The Wi-Fi network this computer hosts for phones, while on.
+    pub direct_link: Mutex<Option<crate::hotspot::Link>>,
+    /// Serializes starting and stopping the direct link.
+    pub direct_link_busy: tokio::sync::Mutex<()>,
     pub shutdown: CancellationToken,
 }
 
@@ -105,6 +109,8 @@ impl App {
             ui_clients: AtomicUsize::new(0),
             discovery: OnceLock::new(),
             quick_share: Mutex::new(None),
+            direct_link: Mutex::new(None),
+            direct_link_busy: tokio::sync::Mutex::new(()),
             shutdown: CancellationToken::new(),
         }))
     }
@@ -197,7 +203,14 @@ impl App {
         if !self.settings().https {
             return None; // Without TLS there is no certificate to pin.
         }
-        let addresses = net::pair_addresses();
+        let link = self.direct_link.lock().unwrap().clone();
+        let mut addresses = net::pair_addresses();
+        if let Some(link) = &link {
+            // The phone joins this network first, so its address leads.
+            addresses.retain(|ip| *ip != link.ip);
+            addresses.insert(0, link.ip);
+            addresses.truncate(4);
+        }
         let ip = addresses.first()?;
         let extra = addresses
             .iter()
@@ -212,8 +225,12 @@ impl App {
         };
         use rand::distributions::{Alphanumeric, DistString};
         let token = Alphanumeric.sample_string(&mut rand::thread_rng(), 32);
+        // SSID and password are alphanumeric and '-', so they need no escaping.
+        let network = link
+            .map(|l| format!("&s={}&w={}&h=ap", l.ssid, l.password))
+            .unwrap_or_default();
         let url = format!(
-            "airbridge://pair?f={}&i={ip}&p={}&t={token}{extra}",
+            "airbridge://pair?f={}&i={ip}&p={}&t={token}{extra}{network}",
             self.me().fingerprint,
             self.port.load(Ordering::Relaxed),
         );
@@ -249,6 +266,7 @@ impl App {
             "transfers": self.transfers.lock().unwrap().snapshot(),
             "settings": self.settings().public_json(),
             "companion": { "url": self.companion_url() },
+            "directLink": self.direct_link.lock().unwrap().as_ref().map(|l| json!({ "ssid": l.ssid })),
             // What this build can do, so the window offers only working settings.
             "features": {
                 "edgeDrop": cfg!(any(windows, all(target_os = "linux", feature = "edge"))),

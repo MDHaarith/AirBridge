@@ -424,12 +424,12 @@ fun HomeScreen(vm: AppViewModel) {
                             ListItem(
                                 headlineContent = {
                                     Text(
-                                        "Leave Wi-Fi Direct",
+                                        "Leave Direct Network",
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                 },
                                 supportingContent = {
-                                    Text("Connected to the other phone's network")
+                                    Text("Connected to the other device's network")
                                 },
                                 leadingContent = {
                                     Icon(

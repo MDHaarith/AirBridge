@@ -33,11 +33,15 @@ class PeerClient(private val identity: Identity) {
         .retryOnConnectionFailure(false)
         .build()
 
-    private fun client(expectedFingerprint: String?, https: Boolean, readTimeoutMs: Long, connectTimeoutMs: Long): Pair<OkHttpClient, PinnedTrustManager?> {
+    /** The joined local-only network that reaches [ip], if any; it is never the default route. */
+    @Volatile var networkFor: ((ip: String) -> android.net.Network?)? = null
+
+    private fun client(ip: String, expectedFingerprint: String?, https: Boolean, readTimeoutMs: Long, connectTimeoutMs: Long): Pair<OkHttpClient, PinnedTrustManager?> {
         val builder = base.newBuilder()
             .connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
             .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
+        networkFor?.invoke(ip)?.let { builder.socketFactory(it.socketFactory) }
         if (!https) return builder.build() to null
         val (context, trust) = identity.clientContext(expectedFingerprint)
         builder.sslSocketFactory(context.socketFactory, trust)
@@ -66,7 +70,7 @@ class PeerClient(private val identity: Identity) {
         readTimeoutMs: Long = 30_000,
         connectTimeoutMs: Long = 5_000,
     ): PeerResult = withContext(Dispatchers.IO) {
-        val (client, trust) = client(fingerprint?.takeIf { https }, https, readTimeoutMs, connectTimeoutMs)
+        val (client, trust) = client(ip, fingerprint?.takeIf { https }, https, readTimeoutMs, connectTimeoutMs)
         val request = Request.Builder()
             .url(url(ip, port, https, path, query))
             .header("User-Agent", "AirBridge-Android/0.1")
