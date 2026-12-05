@@ -21,10 +21,12 @@ data class PairCode(
     val ssid: String? = null,
     val password: String? = null,
     val addresses: List<String> = emptyList(),
+    /** The network is a computer's hotspot rather than a phone's Wi-Fi Direct group, so it is joined differently. */
+    val hotspot: Boolean = false,
 ) {
     fun uri(): String {
         fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
-        val network = if (ssid != null && password != null) "&s=${enc(ssid)}&w=${enc(password)}" else ""
+        val network = if (ssid != null && password != null) "&s=${enc(ssid)}&w=${enc(password)}${if (hotspot) "&h=ap" else ""}" else ""
         val extra = if (addresses.isEmpty()) "" else "&a=${addresses.joinToString(",")}"
         return "${PREFIX}f=$fingerprint&i=$ip&p=$port&t=$token$extra$network"
     }
@@ -32,7 +34,7 @@ data class PairCode(
     private fun isValid(): Boolean {
         val networkOk = if (ssid == null || password == null) ssid == password
         else ssid.startsWith("DIRECT-") && ssid.length <= 32 && password.length in 8..63
-        return networkOk && FINGERPRINT.matches(fingerprint) && TOKEN.matches(token) && port in 1..65535 && isReachableIp(ip) &&
+        return networkOk && (!hotspot || ssid != null) && FINGERPRINT.matches(fingerprint) && TOKEN.matches(token) && port in 1..65535 && isReachableIp(ip) &&
             addresses.size <= 4 && addresses.all(::isPrivateIpv4)
     }
 
@@ -61,7 +63,7 @@ data class PairCode(
             require(parameters.map { it.first }.distinct().size == parameters.size)
             val query = parameters.toMap()
             PairCode(query.getValue("f"), query.getValue("i"), query.getValue("p").toInt(), query.getValue("t"), query["s"], query["w"],
-                query["a"]?.split(',') ?: emptyList())
+                query["a"]?.split(',') ?: emptyList(), when (query["h"]) { null -> false; "ap" -> true; else -> error("network kind") })
                 .takeIf { it.isValid() }
         }.getOrNull()
     }

@@ -70,6 +70,10 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/peers/{id}/trust", post(trust))
         .route("/qr.svg", get(qr))
         .route("/pair-qr.svg", get(pair_qr))
+        .route(
+            "/direct-link",
+            post(start_direct_link).delete(stop_direct_link),
+        )
         .route("/copy", post(copy))
         .route("/open-downloads", post(open_downloads))
         .route("/show", post(show))
@@ -713,6 +717,36 @@ async fn qr(State(app): State<Arc<App>>) -> Response {
 
 async fn pair_qr(State(app): State<Arc<App>>) -> Response {
     qr_svg(app.pair_url())
+}
+
+/// Hosts a Wi-Fi network phones join from the pairing QR, next to this computer's own Wi-Fi.
+async fn start_direct_link(State(app): State<Arc<App>>) -> Response {
+    let _busy = app.direct_link_busy.lock().await;
+    if let Some(link) = app.direct_link.lock().unwrap().as_ref() {
+        return Json(json!({ "ssid": link.ssid })).into_response();
+    }
+    let ports = [
+        app.port.load(Ordering::Relaxed),
+        app.web_port.load(Ordering::Relaxed),
+        config::QUICK_SHARE_PORT,
+    ];
+    let ports: Vec<u16> = ports.into_iter().filter(|p| *p != 0).collect();
+    match crate::hotspot::start(&ports).await {
+        Ok(link) => {
+            let ssid = link.ssid.clone();
+            *app.direct_link.lock().unwrap() = Some(link);
+            Json(json!({ "ssid": ssid })).into_response()
+        }
+        Err(e) => bad_request(e.to_string()),
+    }
+}
+
+async fn stop_direct_link(State(app): State<Arc<App>>) -> Response {
+    let _busy = app.direct_link_busy.lock().await;
+    if app.direct_link.lock().unwrap().take().is_some() {
+        crate::hotspot::stop().await;
+    }
+    StatusCode::NO_CONTENT.into_response()
 }
 
 fn qr_svg(url: Option<String>) -> Response {

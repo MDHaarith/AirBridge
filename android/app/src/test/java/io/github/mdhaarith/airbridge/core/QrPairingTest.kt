@@ -29,6 +29,17 @@ class QrPairingTest {
     }
 
     @Test
+    fun computerHotspotCodesAreMarked() {
+        // As the desktop app writes it.
+        val text = "airbridge://pair?f=$fp&i=10.42.0.1&p=53317&t=$token&a=192.168.1.20&s=DIRECT-x7-AirBridge&w=${"b".repeat(24)}&h=ap"
+        val code = PairCode.parse(text)!!
+        assertTrue(code.hotspot)
+        assertEquals(code, PairCode.parse(code.uri()))
+        assertEquals(null, PairCode.parse(text.replace("h=ap", "h=other")))
+        assertEquals(null, PairCode.parse(PairCode(fp, "10.42.0.1", 53317, token).uri() + "&h=ap"))
+    }
+
+    @Test
     fun extraAddressesAreValidatedBeforeAnyConnection() {
         val uri = PairCode(fp, "192.168.1.20", 53317, token).uri()
         assertEquals(listOf("100.127.255.255", "10.0.0.1"), PairCode.parse("$uri&a=100.127.255.255%2C10.0.0.1")?.addresses)
