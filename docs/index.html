@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AirBridge · AirDrop for Linux, Windows and Android</title>
+  <meta name="description" content="AirBridge sends files, photos, text and the clipboard between Linux, Windows and Android over your own network. No cloud, no cable, no account. Free and open source.">
+  <meta property="og:title" content="AirBridge">
+  <meta property="og:description" content="AirDrop-style sharing between Linux, Windows and Android.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    /* Same blue as the app (linux/ui, android ui). */
+    :root {
+      --bg: #fff; --paper: #f5f5f7; --line: #e5e5ea; --line-strong: #d1d1d6; --ink: #1c1c1e; --ink-2: #3a3a3c; --muted: #636366;
+      --accent: #007aff; --accent-hover: #0063d1; --accent-soft: #eaf3ff; --accent-line: #b5d6ff; --success: #34c759;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, Cantarell, Ubuntu, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+      --ease: cubic-bezier(.2, 0, 0, 1); --out: cubic-bezier(.16, 1, .3, 1);
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); }
+    img { max-width: 100%; height: auto; display: block; }
+    code { font: 14px ui-monospace, "SF Mono", "DejaVu Sans Mono", monospace; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
+
+    header { position: sticky; top: 0; z-index: 10; background: #ffffffe6; backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font: 700 20px/1 var(--font); color: var(--ink); text-decoration: none; letter-spacing: -.02em; }
+    .brand img { width: 30px; height: 30px; }
+    nav { display: flex; gap: 24px; align-items: center; font-size: 15px; }
+    nav a { color: var(--ink-2); text-decoration: none; }
+    nav a:hover { color: var(--ink); }
+
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 12px; font: 600 16px/1 var(--font); text-decoration: none; border: 1px solid transparent; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+    .btn-ghost:hover { border-color: var(--line-strong); }
+    nav .btn { padding: 9px 14px; font-size: 14px; }
+
+    .hero { background: var(--paper); border-bottom: 1px solid var(--line); padding-block: 88px; overflow: hidden; }
+    .hero h1 { font: 800 clamp(44px, 7vw, 80px)/1.02 var(--font); letter-spacing: -.045em; margin: 0 0 20px; max-width: 12ch; }
+    .hero p.lede { font-size: clamp(18px, 2vw, 21px); color: var(--ink-2); max-width: 34em; margin: 0 0 32px; }
+    .hero .ctas { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .hero .note { margin-top: 14px; font-size: 14px; color: var(--muted); }
+
+
+    section { padding-block: 96px; }
+    .kick { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 12px; }
+    h2 { font: 800 clamp(32px, 4.4vw, 46px)/1.08 var(--font); letter-spacing: -.035em; margin: 0 0 18px; max-width: 20ch; }
+    .sub { color: var(--ink-2); max-width: 38em; margin: 0; }
+
+    .why { border-bottom: 1px solid var(--line); }
+    .why .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
+    .why blockquote { margin: 0; font: 700 clamp(22px, 2.6vw, 28px)/1.35 var(--font); letter-spacing: -.02em; color: var(--ink); }
+    .why p { margin: 0 0 16px; color: var(--ink-2); }
+
+
+    /* Feature cards, two across. */
+    .feats { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 48px; }
+    .feat { border: 1px solid var(--line); border-radius: 18px; padding: 32px; background: #fff; transition: opacity .8s var(--out), transform .6s var(--out), border-color .2s, box-shadow .4s; transition-delay: var(--d, 0s); }
+    .feat:hover { border-color: var(--accent-line); transform: translateY(-3px); box-shadow: 0 24px 50px #14141e12; }
+    .feat .num { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font: 700 15px/1 var(--font); margin-bottom: 18px; }
+    .feat h3 { font: 700 24px/1.2 var(--font); letter-spacing: -.03em; margin: 0 0 10px; }
+    .feat p { margin: 0 0 12px; color: var(--ink-2); }
+    .feat p:last-child { margin: 0; }
+    .feat ul { margin: 0; padding-left: 20px; color: var(--ink-2); }
+    .feat li { margin-bottom: 4px; }
+
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 48px; }
+    .card { border: 1px solid var(--line); border-radius: 14px; padding: 22px; background: #fff; }
+    .card b { display: block; font-size: 17px; margin-bottom: 6px; }
+    .card span { color: var(--muted); font-size: 15px; }
+
+    .download { background: var(--paper); border-top: 1px solid var(--line); }
+    .dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
+    .dl .card { padding: 28px; display: flex; flex-direction: column; }
+    .dl h3 { font: 700 24px/1.2 var(--font); margin: 0 0 6px; letter-spacing: -.03em; }
+    .dl .meta { color: var(--muted); font-size: 15px; margin: 0 0 20px; flex: 1; }
+    .dl .row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .req { margin-top: 32px; font-size: 15px; color: var(--ink-2); padding-left: 20px; }
+    .req li { margin-bottom: 8px; }
+    .warn { margin-top: 16px; padding: 14px 18px; border-radius: 12px; background: #fff; border: 1px solid var(--line); font-size: 15px; color: var(--ink-2); }
+
+    footer { border-top: 1px solid var(--line); padding-block: 32px; font-size: 14px; color: var(--muted); }
+    footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    footer nav { gap: 20px; font-size: 14px; }
+
+    @media (max-width: 860px) {
+      nav a:not(.btn) { display: none; }
+      footer nav a { display: inline; }
+      .hero { padding-top: 56px; }
+      section { padding-block: 64px; }
+      .why .cols, .feats, .dl { grid-template-columns: 1fr; gap: 28px; }
+      .grid { grid-template-columns: 1fr 1fr; }
+      .feats { gap: 16px; } .feat { padding: 26px; }
+    }
+    @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+
+    /* Hero mark: a laptop and a phone, a dotted bridge between them, and files crossing it. */
+    .hero-top { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 40px; align-items: center; }
+    .air { position: relative; }
+    .air::before { content: ""; position: absolute; inset: -40px -20px; background: radial-gradient(var(--line-strong) 1.1px, transparent 1.4px) 0 0 / 22px 22px; -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent); mask-image: radial-gradient(closest-side, #000 30%, transparent); opacity: .7; }
+    .air svg { position: relative; display: block; width: 100%; height: auto; overflow: visible; }
+    .air .ghost { fill: none; stroke: var(--accent-line); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 2 9; }
+    .air .line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.6s var(--ease) .5s forwards; }
+    .air .dev rect, .air .dev path { fill: #fff; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+    .air .dev .glass { fill: var(--accent-soft); stroke: none; }
+    .air .dev { opacity: 0; animation: pop .6s var(--out) forwards; animation-delay: var(--t); transform-box: fill-box; transform-origin: center; }
+    .air .packet { offset-path: path("M120 220 C 170 70, 330 70, 382 168"); offset-rotate: 0deg; opacity: 0; animation: cross 2.4s cubic-bezier(.45, 0, .25, 1) infinite; animation-delay: calc(2.1s + var(--k) * .8s); }
+    .air .packet rect { fill: var(--accent); }
+    .air .packet path { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
+    .air .wave { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; opacity: 0; animation: wave 2.4s var(--ease) infinite; animation-delay: calc(2.1s + var(--k) * .3s); }
+    .air .ring { fill: none; stroke: var(--accent); stroke-width: 2; transform-box: fill-box; transform-origin: center; opacity: 0; animation: ring-pulse 2.4s var(--ease) 3.9s infinite; }
+    .air text { font: 600 11px var(--font); letter-spacing: .08em; fill: var(--muted); }
+    .air text .name { font: 700 17px var(--font); letter-spacing: -.02em; fill: var(--ink); }
+    .air .label { opacity: 0; animation: fadeUp .6s var(--out) forwards; animation-delay: var(--t); }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @keyframes pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+    @keyframes cross { 0% { offset-distance: 0%; opacity: 0; } 10% { opacity: 1; } 88% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+    @keyframes wave { 0%, 100% { opacity: 0; } 20%, 50% { opacity: .9; } }
+    @keyframes ring-pulse { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(1.8); } }
+    @media (max-width: 980px) { .hero-top { grid-template-columns: 1fr; } .air { max-width: 420px; margin-top: 16px; } }
+    @media (max-width: 560px) { .air { display: none; } }
+
+    /* Headline words rise in one after another; the rest follows. */
+    .hero h1 .w { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: .08em; margin-bottom: -.08em; }
+    .hero h1 .w > span { display: inline-block; transform: translateY(105%); animation: rise .9s var(--out) forwards; animation-delay: calc(.08s * var(--i) + .1s); }
+    .hero .lede, .hero .ctas, .hero .note { opacity: 0; animation: fadeUp .8s var(--out) forwards; }
+    .hero .lede { animation-delay: .55s; } .hero .ctas { animation-delay: .7s; } .hero .note { animation-delay: .8s; }
+    @keyframes rise { to { transform: none; } }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+    /* Scroll reveals. */
+    .reveal { opacity: 0; transform: translateY(28px); transition: opacity .8s var(--out), transform .8s var(--out); transition-delay: var(--d, 0s); }
+    .reveal.in { opacity: 1; transform: none; }
+    .card { transition: opacity .8s var(--out), transform .6s var(--out), border-color .2s; transition-delay: var(--d, 0s); }
+    .grid .card:hover { border-color: var(--accent-line); transform: translateY(-2px); }
+
+
+    /* The visitor's OS card is marked. */
+    .dl .card.mine { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .dl .card .yours { display: none; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; }
+    .dl .card.mine .yours { display: block; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .hero h1 .w > span { transform: none; }
+      .air .line { stroke-dashoffset: 0; } .air .dev, .air .label { opacity: 1; } .air .packet, .air .wave { display: none; }
+      .hero .lede, .hero .ctas, .hero .note, .reveal { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="#"><img src="icon.svg" alt="">AirBridge</a>
+      <nav>
+        <a href="#why">Why</a>
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+        <a class="btn btn-primary" href="#download">Get AirBridge</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-top">
+          <div>
+            <h1 id="headline">AirDrop for everything else.</h1>
+            <p class="lede">AirBridge sends files, folders, photos, text and your clipboard between Linux, Windows and Android. Straight from device to device over your own network. No cloud, no cable, no account.</p>
+            <div class="ctas">
+              <a class="btn btn-primary" id="dl-main" href="#download">Download for free</a>
+              <a class="btn btn-ghost" href="#features">See what it does</a>
+            </div>
+            <p class="note" id="dl-note">Free and open source. Android, Windows and Linux. Also talks to LocalSend and Quick Share.</p>
+          </div>
+          <div class="air" aria-hidden="true">
+            <svg viewBox="0 30 476 300">
+              <path class="ghost" d="M120 220 C 170 70, 330 70, 382 168"/>
+              <path class="line" pathLength="1" d="M120 220 C 170 70, 330 70, 382 168"/>
+              <!-- Laptop -->
+              <g class="dev" style="--t:.15s">
+                <rect x="34" y="214" width="124" height="80" rx="8"/>
+                <rect class="glass" x="44" y="224" width="104" height="60" rx="3"/>
+                <path d="M20 302 H172 l-8 10 H28 Z"/>
+              </g>
+              <!-- Phone -->
+              <g class="dev" style="--t:.3s">
+                <rect x="356" y="176" width="64" height="120" rx="12"/>
+                <rect class="glass" x="364" y="190" width="48" height="92" rx="4"/>
+              </g>
+              <!-- Wi-Fi waves over each device -->
+              <g transform="translate(96 196)"><path class="wave" style="--k:0" d="M-9 0a12 12 0 0 1 18 0"/><path class="wave" style="--k:1" d="M-16 -7a22 22 0 0 1 32 0"/></g>
+              <g transform="translate(388 158)"><path class="wave" style="--k:2" d="M-9 0a12 12 0 0 1 18 0"/><path class="wave" style="--k:3" d="M-16 -7a22 22 0 0 1 32 0"/></g>
+              <circle class="ring" cx="388" cy="236" r="26"/>
+              <!-- Files crossing -->
+              <g class="packet" style="--k:0"><rect x="-11" y="-13" width="22" height="26" rx="4"/><path d="M-5 -3 H5 M-5 3 H3"/></g>
+              <g class="packet" style="--k:1"><rect x="-11" y="-13" width="22" height="26" rx="4"/><path d="M-5 4 l3 -4 3 3 2 -2 3 3"/></g>
+              <g class="packet" style="--k:2"><rect x="-11" y="-13" width="22" height="26" rx="4"/><path d="M-5 -3 H5 M-5 3 H3"/></g>
+              <text class="label" x="20" y="60" style="--t:.6s"><tspan>FROM</tspan><tspan class="name" x="20" dy="22">Linux or Windows</tspan></text>
+              <text class="label" x="460" y="60" text-anchor="end" style="--t:1.6s"><tspan>TO</tspan><tspan class="name" x="460" dy="22">Your Android phone</tspan></text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="why" id="why">
+      <div class="wrap cols">
+        <blockquote>Moving a photo from your phone to your laptop shouldn't mean emailing it to yourself.</blockquote>
+        <div>
+          <p>If everything you own is made by Apple, AirDrop just works. Everyone else ends up with chat apps, cloud drives and USB cables to move one file a few feet.</p>
+          <p>AirBridge brings that one-tap feeling to Linux, Windows and Android. Devices find each other on your Wi-Fi, ask before anything arrives, and send directly. Nothing goes through a server you don't own.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <p class="kick">How it works</p>
+        <h2>Pick something. Tap a device. It's there.</h2>
+
+        <div class="feats">
+          <article class="feat"><span class="num">01</span><h3>Share from any app</h3><p>AirBridge sits in Android's share sheet. Pick a photo, tap Share, tap your laptop. On the desktop, drop files on the window or right-click them in your file manager.</p><ul><li>Files of any size and whole folders</li><li>Photos, text, links and the clipboard, both ways</li></ul></article>
+          <article class="feat"><span class="num">02</span><h3>Nothing arrives without asking</h3><p>Every incoming transfer asks first, with a preview of the photo and its size. Tick "Always accept" for your own devices and they go straight through next time.</p></article>
+          <article class="feat"><span class="num">03</span><h3>No app? Use the browser</h3><p>A friend's phone doesn't need anything installed. They scan a QR code from AirBridge and a page opens in their browser where they can send you photos, files and messages, and get yours back.</p></article>
+          <article class="feat"><span class="num">04</span><h3>Works with what people already have</h3><p>On Linux and Windows, AirBridge speaks Google Quick Share, so a stock Android phone can share to your computer with no app at all. It also speaks LocalSend, so it works with the LocalSend apps on iPhone and Mac.</p></article>
+          <article class="feat"><span class="num">05</span><h3>Drop it on the edge of the screen</h3><p>Drag a file to the edge of your screen and AirBridge slides out with your devices. Let go on one and it's sent, without opening the app. On Android, swipe in from the side to do the same.</p></article>
+          <article class="feat"><span class="num">06</span><h3>Pair once, share anywhere</h3><p>Scan a QR code once. Paired devices keep finding each other on any Wi-Fi, or over Tailscale and other VPNs.</p></article>
+        </div>
+
+        <div class="grid">
+          <div class="card"><b>No cloud, no account</b><span>Files go straight from one device to the other on your own network. There's no server and nothing to sign up for.</span></div>
+          <div class="card"><b>Encrypted</b><span>Every transfer uses TLS with pinned certificates. Updates are signed, so only real releases install.</span></div>
+          <div class="card"><b>Fast on your Wi-Fi</b><span>Big files move at your network's speed, not your internet's. Paired devices also work over Tailscale.</span></div>
+          <div class="card"><b>Open source</b><span>MIT licensed. Read the code, build it yourself, or send a fix on GitHub.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="download" id="download">
+      <div class="wrap">
+        <p class="kick">Download</p>
+        <h2 id="dl-version">Free, on every device you own.</h2>
+        <p class="sub">Install it on two devices, then scan the desktop app's QR code from the Android app's <b>Pair with QR code</b>. Every app updates itself when a new version is out.</p>
+        <div class="dl">
+          <div class="card" data-os="android">
+            <p class="yours">Your system</p>
+            <h3>Android</h3>
+            <p class="meta">Android 10 or newer. Allow installs from your browser when asked.</p>
+            <div class="row"><a class="btn btn-primary" data-asset href="https://github.com/MDHaarith/AirBridge/releases/latest/download/airbridge-android.apk">Download APK</a></div>
+          </div>
+          <div class="card" data-os="windows">
+            <p class="yours">Your system</p>
+            <h3>Windows</h3>
+            <p class="meta">Windows 10 or 11, 64-bit. Allow it through Windows Firewall on private networks.</p>
+            <div class="row">
+              <a class="btn btn-primary" data-asset href="https://github.com/MDHaarith/AirBridge/releases/latest/download/airbridge-setup.exe">Installer (.exe)</a>
+              <a class="btn btn-ghost" href="https://github.com/MDHaarith/AirBridge/releases/latest/download/airbridge.exe">Portable</a>
+            </div>
+          </div>
+          <div class="card" data-os="linux">
+            <p class="yours">Your system</p>
+            <h3>Linux</h3>
+            <p class="meta">x86_64. Needs GTK 3 and WebKitGTK 4.1. Run <code>chmod +x</code> on it, then start it.</p>
+            <div class="row"><a class="btn btn-primary" data-asset href="https://github.com/MDHaarith/AirBridge/releases/latest/download/airbridge-x86_64.AppImage">AppImage</a></div>
+          </div>
+        </div>
+        <ul class="req">
+          <li>On iPhone or Mac? Install <a href="https://localsend.org">LocalSend</a> there and AirBridge will see it. Or open AirBridge's browser page on any phone.</li>
+          <li>Using a firewall? Open 53317 TCP and UDP (LocalSend), 53318 TCP (browser page), and 53319 TCP and 5353 UDP (Quick Share).</li>
+        </ul>
+        <p class="warn">The apps aren't signed with a paid certificate yet. Windows may say "Windows protected your PC" (click <b>More info</b>, then <b>Run anyway</b>), and Play Protect may warn on Android (tap <b>More details</b>, then <b>Install anyway</b>). These warnings don't mean a virus was found.</p>
+      </div>
+    </section>
+  </main>
+
+
+  <footer>
+    <div class="wrap">
+      <span>AirBridge by MDHaarith. Not affiliated with Apple, Google or the LocalSend project.</span>
+      <nav>
+        <a href="https://github.com/MDHaarith/AirBridge">Source code</a>
+        <a href="https://github.com/MDHaarith/AirBridge/releases">All releases</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    // Headline: wrap each word so it can rise on its own.
+    const h = document.getElementById("headline");
+    h.innerHTML = h.textContent.split(" ").map((w, i) => `<span class="w"><span style="--i:${i}">${w}</span></span>`).join(" ");
+
+    // Point the main button at the right download for this visitor's OS.
+    (() => {
+      const ua = navigator.userAgent, plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+      const btn = document.getElementById("dl-main"), note = document.getElementById("dl-note");
+      let os = null;
+      if (/Android/i.test(ua)) {
+        os = "android"; btn.textContent = "Download for Android";
+        note.textContent = "Free and open source. Android 10 or newer.";
+      } else if (/iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(plat) && navigator.maxTouchPoints > 1)) {
+        note.textContent = "AirBridge isn't on iPhone yet. Install LocalSend there and AirBridge will see it.";
+      } else if (/Win/i.test(plat) || /Windows/i.test(ua)) {
+        os = "windows"; btn.textContent = "Download for Windows";
+        note.textContent = "Free and open source. Windows 10 or 11, 64-bit.";
+      } else if (/Mac/i.test(plat) || /Mac OS X/i.test(ua)) {
+        note.textContent = "AirBridge isn't on macOS yet. Install LocalSend there and AirBridge will see it.";
+      } else if (/Linux|X11/i.test(plat + ua)) {
+        os = "linux"; btn.textContent = "Download for Linux";
+        note.textContent = "Free and open source. Linux x86_64 AppImage.";
+      }
+      if (os) {
+        const card = document.querySelector(`.dl .card[data-os="${os}"]`);
+        card.classList.add("mine"); card.parentElement.prepend(card);
+        btn.href = card.querySelector("[data-asset]").href;
+      }
+    })();
+
+    // Show the newest version number. Download links already point at the latest release, so this is cosmetic.
+    fetch("https://api.github.com/repos/MDHaarith/AirBridge/releases/latest")
+      .then(r => r.ok ? r.json() : null)
+      .then(r => { if (r && r.tag_name) document.getElementById("dl-version").textContent = `Free. Version ${r.tag_name.replace(/^v/, "")}.`; })
+      .catch(() => {});
+
+    // Fade sections in as they scroll into view.
+    (() => {
+      const els = document.querySelectorAll(".why blockquote, .why p, #features .kick, #features h2, .feat, .grid .card, .download .kick, .download h2, .download .sub, .dl .card, .req, .warn");
+      document.querySelectorAll(".feat, .grid .card, .dl .card").forEach((c, i) => c.style.setProperty("--d", (i % 3) * 0.08 + "s"));
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+      els.forEach(el => { el.classList.add("reveal"); io.observe(el); });
+    })();
+  </script>
+</body>
+</html>
